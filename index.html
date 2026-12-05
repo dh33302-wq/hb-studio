@@ -2464,7 +2464,6 @@ html,body{overscroll-behavior-x:none}
 .hb.wg-editing .wgrid>.kpi-card>.kpi{background:none;box-shadow:none;border:0}
 .wg-n .wg-tag{right:auto;left:62px;top:16px;bottom:auto}
 
-/* 아래로 내리는 동안은 ⋯ 단추를 치워 내용(D-n 알약 등)을 가리지 않게, 위로 올리면 다시 */
 /* 목표까지 제목줄의 D-n 알약은 높이 '작게'일 때만(보통·크게에서는 아래 목록과 겹치는 정보) */
 .wgrid>[data-wid=w-goal]:not([data-h=s]) .w-head .goal-d{display:none}
 
@@ -2480,6 +2479,12 @@ html,body{overscroll-behavior-x:none}
 .wg-rzghost{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:7;transition:opacity .18s linear}
 .wg-rzghost>i{position:absolute;inset:0;border:2px solid var(--acc);border-radius:inherit;background:var(--acc-soft);transform-origin:0 50%;will-change:transform}
 .wg-rzghost>b{position:absolute;left:0;top:10px;padding:2px 10px;border-radius:999px;background:var(--acc);color:var(--acc-tx);font-weight:800;font-size:calc(var(--fs)*.78);will-change:transform}
+
+/* --- BUILD 53b: 미리 그려 둔 옆 탭(보이지 않게) · 손가락 따라 넘기기 --- */
+.hb-main.peek{position:absolute;z-index:1;visibility:hidden;pointer-events:none;margin:0;grid-column:auto}
+.hb-main.peek.show{visibility:visible}
+.hb-main.sliding{will-change:transform}
+.hb-main.slide-go{transition:transform var(--mo) var(--ease)}
 
 
 </style>
@@ -2503,7 +2508,7 @@ html,body{background:#000000}
 <div id="hbs-host" hidden></div>
 <div id="hbs-splash"><img src="hbs-192.png" alt=""><div class="m"></div></div>
 <div id="hbs-chip" role="status" aria-live="polite" hidden></div>
-<script>const BUILD=7;</script>
+<script>const BUILD=8;</script>
 <script>
 /* ===== HB Studio 데이터 출처 (Drive 다리) =====
    통합창 화면은 claude.ai 저장소(window.claude.use('db'))와 같은 모양으로 자료를 읽고 쓴다.
@@ -6156,7 +6161,8 @@ function applyDesign(){ if(!R) return;
   R.classList.toggle('rail', L.l==='l' && D.pcNav==='rail');
   if(ENV.split){ R.setAttribute('data-split',ENV.split); } else R.removeAttribute('data-split');
   R.style.setProperty('--gutL', ENV.split==='right'?'6px':'0px'); R.style.setProperty('--gutR', ENV.split==='left'?'6px':'0px');
-  R.style.setProperty('--sb', ENV.sb==null ? 'env(safe-area-inset-bottom, 0px)' : ENV.sb+'px'); }
+  R.style.setProperty('--sb', ENV.sb==null ? 'env(safe-area-inset-bottom, 0px)' : ENV.sb+'px');
+  wgPeekSizeCheck(); }
 function dockMode(){ return R ? R.getAttribute('data-dock') : 'bottom'; }
 
 /* ---------- 이동 ---------- */
@@ -6566,7 +6572,7 @@ function toast(msg,opt){ opt=opt||{}; UI.toast=msg; var old=R.querySelector('.to
   toast._t=setTimeout(function(){ if(t.parentNode) t.remove(); if(toast._el===t) toast._el=null; }, opt.ms || (opt.action?5000: opt.tone==='bad'?4500:2600)); }
 
 function placeToast(t){ t=t||toast._el; if(!t||!R||!t.isConnected) return; var bt='', H=R.offsetHeight||1, layer=!!R.querySelector('.layer');
-  var d=R.querySelector('.dock:not(.col)');
+  var d=R.querySelector('.hb-main:not(.peek) .dock:not(.col)');   /* 미리 그려 둔 옆 탭의 작업대는 잡지 않는다 */
   var lt='', rt='';
   if(d && d.getClientRects().length && !layer){ var k=R.getBoundingClientRect(), sc=(k.height/H)||1, dr=d.getBoundingClientRect(), top=(dr.top-k.top)/sc;
     if(top>H*0.3 && top<H){ bt=Math.round(H-top+8)+'px'; lt=Math.max(8,Math.round((dr.left-k.left)/sc))+'px'; rt=Math.max(8,Math.round((k.right-dr.right)/sc))+'px'; } } // 작업대 윗변 8px 위, 작업대 폭 가운데(목록 열을 가리지 않게)
@@ -6626,7 +6632,7 @@ var PREF_TXT={
   memo:{fold:'②를 누르면 답 칸이 열리며 바로 붙으니 손놀림은 같습니다. 화면 사이 모양이 같아 헷갈리지 않고, 설명이 더 넓게 보입니다.',open:'넓은 화면(PC)에서는 답 칸을 처음부터 펴 둡니다. 좁은 화면은 그대로 접어 둡니다.'},
   paste:{replace:'GPT와 의논한 최종 답이 결정 답이 되니, 새로 붙인 글이 답 칸을 바꿉니다. 알림의 [되돌리기]로 바로 전 글을 살릴 수 있고, 저장 전까지는 언제든 되돌립니다.',append:'새로 붙인 글을 옛 답 아래에 이어 붙입니다. 옛 답과 새 답이 섞여 저장될 수 있습니다.'}};
 function settingsPop(){
-  var close=function(){ UI.setOpen=false; var p=R.querySelector('.setlayer'); if(p) p.remove(); R.removeAttribute('data-layer'); var b=R.querySelector('.setbtn'); if(b){ b.classList.remove('on'); b.setAttribute('aria-expanded','false'); if(b.offsetParent) b.focus(); } wgHistSync(); };
+  var close=function(){ UI.setOpen=false; var p=R.querySelector('.setlayer'); if(p) p.remove(); R.removeAttribute('data-layer'); var b=R.querySelector('.setbtn'); if(b){ b.classList.remove('on'); b.setAttribute('aria-expanded','false'); if(b.offsetParent) b.focus(); } wgHistSync(); wgPeekSchedule(); };
   function stepRow(label,k){ var cur=V[k], lo=VR[k][0], hi=VR[k][1];
     return h('div',{class:'sp-row'},h('span',{class:'sp-l'},label),
       iconBtn('minus',label+' 줄이기 (5%)',function(){ setView(k,cur-5); },cur<=lo),
@@ -6653,7 +6659,7 @@ function settingsPop(){
 
 function navItems(){ var wait=M.decOpen.length+M.actWait.length; var running=M.tasks.filter(function(t){return t.status==='doing'||t.status==='review'||t.status==='blocked';}).length;
   return TABS.map(function(t){ var b=null; if(t[0]==='todo'&&wait) b=h('span',{class:'nbadge'},wait); if(t[0]==='prog'&&running) b=h('span',{class:'nbadge soft'},running);
-    return h('button',{class:'nav-i'+(UI.tab===t[0]?' on':''),'aria-current':UI.tab===t[0]?'page':null,onclick:function(){ setTab(t[0]); }}, h('span',{class:'icw'},icon(t[2])), h('span',{class:'lb'},t[1]), b); }); }
+    return h('button',{class:'nav-i'+(UI.tab===t[0]?' on':''),'aria-current':UI.tab===t[0]?'page':null,onclick:function(){ if(!wgPeekGo(t[0])) setTab(t[0]); }}, h('span',{class:'icw'},icon(t[2])), h('span',{class:'lb'},t[1]), b); }); }
 
 /* ---------- 로드맵 진행률: plan_data의 단계 + 저장소 progress의 상태 + state/dev.tasks의 단계 연결 ---------- */
 function stageProg(s){
@@ -7373,13 +7379,14 @@ function paintOneOps(x){
   try{ v[x.name](x.el,opsCtx()); }catch(e){ x.el.textContent='이 칸을 그리지 못했습니다.'; }
 }
 /* 새로 그린 직후: 화면에 붙은 칸만 그린다. 떨어진 칸은 정리 */
-function flushOps(){
-  var keep=[]; OPS_HOSTS.forEach(function(x){ if(x.el.isConnected){ paintOneOps(x); keep.push(x); } else { try{ if(window.HBOps&&window.HBOps.cleanup) window.HBOps.cleanup(x.el); }catch(e){} } });
+function flushOps(root,cleanOnly){
+  var keep=[]; OPS_HOSTS.forEach(function(x){ if(x.el.isConnected){ if(!cleanOnly&&(!root||root.contains(x.el))) paintOneOps(x); keep.push(x); } else { try{ if(window.HBOps&&window.HBOps.cleanup) window.HBOps.cleanup(x.el); }catch(e){} } });
   OPS_HOSTS=keep;
 }
 /* state/ops 나 설명서만 바뀌었을 때: 운영 칸만 다시 그린다(나머지 화면·입력 중인 글은 그대로) */
-function refreshOps(){ if(!R) return; var keep=[]; OPS_HOSTS.forEach(function(x){ if(x.el.isConnected){ paintOneOps(x); keep.push(x); } }); OPS_HOSTS=keep;
-  var sub=R.querySelector('[data-role="sub"]'); if(sub) sub.textContent=topSub(); var s2=R.querySelector('[data-role="sub2"]'); if(s2) s2.textContent=topSub(); }
+function refreshOps(){ if(!R) return; var keep=[]; OPS_HOSTS.forEach(function(x){ if(x.el.isConnected){ if(!x.el.closest('.hb-main.peek')) paintOneOps(x); keep.push(x); } }); OPS_HOSTS=keep;   /* 미리 그린 옆 탭은 어차피 버리고 다시 그리니 여기서 그리지 않는다 */
+  var sub=R.querySelector('[data-role="sub"]'); if(sub) sub.textContent=topSub(); var s2=R.querySelector('[data-role="sub2"]'); if(s2) s2.textContent=topSub();
+  wgPeekInvalidate(); }
 function resetOps(){ OPS_HOSTS.forEach(function(x){ try{ if(window.HBOps&&window.HBOps.cleanup) window.HBOps.cleanup(x.el); }catch(e){} }); OPS_HOSTS=[]; }
 
 /* ---------- 운영 ---------- */
@@ -7536,14 +7543,16 @@ function openCheckSheet(){ if(!UI.dc.env) UI.dc.env=dcEnvAuto();
 function showSheet(){
   if(!R) return;
   if(WG.drag){ WG.pend=true; return; }
+  UI.setOpen=false; var sl=R.querySelector('.setlayer'); if(sl) sl.remove(); var sb=R.querySelector('.setbtn'); if(sb){ sb.classList.remove('on'); sb.setAttribute('aria-expanded','false'); }   /* 화면 설정 팝업이 시트 뒤에 겹쳐 남지 않게 */
   var olds=R.querySelectorAll('.layer'), sh=renderSheet();
   for(var i=0;i<olds.length;i++) olds[i].remove();
   if(sh){ R.setAttribute('data-layer','1'); R.append(sh); } else if(!UI.setOpen) R.removeAttribute('data-layer');
   wgHistSync();
 }
 function renderSheet(){ if(!UI.sheet) return null; var sh=UI.sheet;
-  var close=function(){ UI.sheet=null; var l=R.querySelector('.layer'); R.removeAttribute('data-layer'); wgHistSync();
-    if(l){ l.classList.add('out'); setTimeout(function(){ l.remove(); },240); } };   /* 닫을 때도 0.2초 감속 한 번(바로 지우면 화면이 툭 바뀐다) */
+  var close=function(instant){ if(UI.sheet!==sh) return;   /* 이미 닫혔거나 그 사이 다른 시트가 열렸다 — 늦게 온 닫기가 새 시트를 닫지 않게(같은 시트를 다시 그린 것은 같은 sh 라 통과) */
+    UI.sheet=null; var l=R.querySelector('.layer'); R.removeAttribute('data-layer'); wgHistSync(); wgPeekSchedule();
+    if(l){ if(instant===true) l.remove(); else { l.classList.add('out'); setTimeout(function(){ l.remove(); },240); } } };   /* 닫을 때도 0.2초 감속 한 번(바로 지우면 화면이 툭 바뀐다) */
   var b=h('div',{class:'sh-b'+(sh.q?' q':'')}); add(b,sh.build());
   var layer=h('div',{class:'layer',role:'dialog','aria-modal':'true','aria-label':sh.title},h('div',{class:'scrim',onclick:close}),h('div',{class:'sheet'+(sh.full?' full':'')},h('div',{class:'grab'}),h('div',{class:'sh-h'},h('h3',null,sh.title),iconBtn('x','닫기',close)),b));
   wgSheetDrag(layer,close);
@@ -7554,10 +7563,24 @@ function focusKey(){ var a=document.activeElement; if(!a||!R||!R.contains(a)) re
   var s=null,e=null; try{ s=a.selectionStart; e=a.selectionEnd; }catch(x){} return {k:k,s:s,e:e,st:a.scrollTop}; }
 function restoreFocus(f){ if(!f) return; var n=R.querySelector('[data-keep="'+String(f.k).replace(/"/g,'\\"')+'"]'); if(!n||n.disabled) return;
   try{ n.focus({preventScroll:true}); if(f.s!=null&&n.setSelectionRange) n.setSelectionRange(f.s,f.e); n.scrollTop=f.st||0; }catch(x){} }
+/* 한 탭의 본문(.hb-main)을 만든다. 현재 탭을 그릴 때도, 옆 탭을 미리 그릴 때도 같은 함수다 */
+function buildMain(tab){
+  var prev=UI.tab; UI.tab=tab;
+  try{
+    var useLT=(tab!=='todo')&&!L.short;
+    var main=h('main',{class:'hb-main'+(tab==='todo'?' fixed':'')});
+    var v= tab==='today'?viewToday(): tab==='todo'?viewTodo(): tab==='prog'?viewProg(): tab==='plan'?viewPlan(): tab==='rep'?viewReports():viewOps();
+    if(useLT) main.append(ltBlock());
+    main.append(v);
+    main.addEventListener('scroll',wgOnScroll,{passive:true});
+    return main;
+  } finally { UI.tab=prev; }
+}
 function render(){
   if(!R) return;
   if(WG.drag){ WG.pend=true; return; }   /* 끌어 옮기는 동안은 다시 그리지 않는다 */
   if(UI.tab==='rep'&&REPORTS.composing){ REPORTS.renderWaiting=true; return; }
+  wgPeekReset();   /* 미리 그려 둔 옆 탭은 자료가 바뀌었을 수 있으니 버린다(아래 끝에서 쉴 때 다시 그린다) */
   buildModel(); applyDesign();
   var useLT=(UI.tab!=='todo')&&!L.short;
   R.setAttribute('data-tab',UI.tab); if(useLT) R.setAttribute('data-lt','1'); else { R.removeAttribute('data-lt'); R.removeAttribute('data-collapsed'); }
@@ -7565,11 +7588,7 @@ function render(){
   var fk=focusKey();
   resetOps();
   var top=renderTop();
-  var main=h('main',{class:'hb-main'+(UI.tab==='todo'?' fixed':''),id:'hb-main'});
-  var v= UI.tab==='today'?viewToday(): UI.tab==='todo'?viewTodo(): UI.tab==='prog'?viewProg(): UI.tab==='plan'?viewPlan(): UI.tab==='rep'?viewReports():viewOps();
-  if(useLT) main.append(ltBlock());
-  main.append(v);
-  main.addEventListener('scroll',wgOnScroll,{passive:true});
+  var main=buildMain(UI.tab); main.id='hb-main';
   if(UI.slide){ main.classList.add(UI.slide==='l'?'tabin-l':'tabin-r'); UI.slide=null; }
   var rail=h('nav',{class:'hb-rail','aria-label':'메뉴'},navItems());
   var nav=h('nav',{class:'hb-nav','aria-label':'메뉴'},navItems());
@@ -7585,6 +7604,7 @@ function render(){
   wgScrollReset(); wgOnScroll(); wgHistSync();
   restoreFocus(fk);
   keepDrafts();   /* 저장·닫기로 사라진 초안은 이 기기 사본에서도 지운다 */
+  wgPeekSchedule();
   if(API.onRender) API.onRender();
 }
 function onKey(e){
@@ -7636,8 +7656,8 @@ function wgClean(d){
   return out;
 }
 function wgLoadLocal(){ var d=null; try{ d=LS.get(WGK); }catch(e){} if(d) WG.layout=wgClean(d); }
-function wgBucket(create){
-  var band=wgBand(), key=WG.lastKey; if(!key) return null;
+function wgBucket(create,keyOpt){
+  var band=wgBand(), key=keyOpt||WG.lastKey; if(!key) return null;
   var b=WG.layout.b[band]; if(!b){ if(!create) return null; b=WG.layout.b[band]={}; }
   var e=b[key]; if(!e){ if(!create) return null; e=b[key]={o:[],s:{},x:[]}; }
   return e;
@@ -7672,7 +7692,7 @@ function wgConnect(dbx,user){
     if(WG.edit||WG.drag||WG.saving) return;
     var d=wgClean(raw); if(!d.at||d.at<=(WG.layout.at||'')) return;
     WG.layout=d; try{ LS.set(WGK,d); }catch(e){}
-    if(R&&R.isConnected) wgApply();
+    if(R&&R.isConnected){ wgApply(); wgPeekInvalidate(); }
   });
 }
 function wgPersist(){
@@ -7728,14 +7748,14 @@ function wgItems(cont){ return [].filter.call(cont.children,function(c){ return 
 function wgCleanup(el,stop){ while(el&&el!==stop&&el.parentNode&&!el.children.length&&!el.textContent.trim()){ var p=el.parentNode; el.remove(); el=p; } }
 
 /* ---- 그린 직후: 저장된 순서·크기·숨김을 얹는다 ---- */
-function wgApply(){
+function wgApply(mainArg){
   if(!R) return null;
-  var main=R.querySelector('.hb-main'); if(!main) return null;
-  var g=wgGather(main); WG.cur=g;
-  if(WG.edit&&(!g||g.key!==WG.lastKey)) wgExit();   /* 편집 중 탭·하위 화면이 바뀌면(주소 이동 포함) 저장하고 끝낸다 */
-  if(!g){ WG.lastKey=''; return null; }
-  WG.lastKey=g.key;
-  var band=wgBand(), B=wgBucket(false)||{o:[],s:{},x:[]}, cont=g.cont;
+  var peek=!!mainArg, main=mainArg||R.querySelector('.hb-main'); if(!main) return null;
+  var g=wgGather(main); if(!peek) WG.cur=g;
+  if(!peek&&WG.edit&&(!g||g.key!==WG.lastKey)) wgExit();   /* 편집 중 탭·하위 화면이 바뀌면(주소 이동 포함) 저장하고 끝낸다 */
+  if(!g){ if(!peek) WG.lastKey=''; return null; }
+  if(!peek) WG.lastKey=g.key;
+  var band=wgBand(), B=wgBucket(false,g.key)||{o:[],s:{},x:[]}, cont=g.cont;   /* 미리 그리는 옆 탭은 자기 탭의 저장 배치를 쓴다 */
   var pos={}; B.o.forEach(function(id,i){ pos[id]=i; });
   var olds=g.wrap?g.items.map(function(el){ return el.parentNode; }):[];
   var arr=g.items.map(function(el,i){ return {el:el,id:el.getAttribute('data-wid'),i:i}; });
@@ -7749,7 +7769,7 @@ function wgApply(){
     if(B.x.indexOf(x.id)>=0) x.el.setAttribute('data-hid','1'); else x.el.removeAttribute('data-hid');
   });
   if(g.wrap) olds.forEach(function(p){ if(p!==cont) wgCleanup(p,main); });
-  if(WG.edit) wgDecorate();
+  if(WG.edit&&!peek) wgDecorate();
   return g;
 }
 
@@ -7764,13 +7784,13 @@ function wgEnter(){
 function wgSyncBtn(){ var b=R&&R.querySelector('.wgbtn'); if(b) b.classList.toggle('on',!!WG.edit); }
 function wgExit(){
   if(!WG.edit) return;
-  if(WG.drag&&WG.drag.resize) WG.drag=null;   /* 너비 끄는 중에 끝나면 잠금도 푼다 */
+  if(WG.drag&&WG.drag.resize){ var rc=WG.drag.cancel; WG.drag=null; if(rc) rc(); }   /* 너비 끄는 중에 끝나면 잠금도 풀고 미리보기·리스너도 치운다 */
   WG.edit=false; R.classList.remove('wg-editing'); wgUndecorate(); wgSyncBtn();
   if(WG.dirty){ wgPersist(); toast('배치를 저장했어요'); }
   WG.dirty=false;
 }
 function wgUndecorate(){
-  [].forEach.call(R.querySelectorAll('.wg-ov,.wg-rz,.wg-tag,.wg-bar'),function(n){ n.remove(); });
+  [].forEach.call(R.querySelectorAll('.wg-ov,.wg-rz,.wg-tag,.wg-bar,.wg-rzghost'),function(n){ n.remove(); });
 }
 function wgHiddenCount(){ var B=wgBucket(false); return B?B.x.length:0; }
 function wgBarUpdate(){ var b=R&&R.querySelector('.wg-hid'); if(!b) return; var n=wgHiddenCount(); b.disabled=!n; b.firstChild.nodeValue='숨긴 칸 '; var s=b.querySelector('.wg-hidden-n'); if(s) s.textContent=String(n); }
@@ -7850,7 +7870,7 @@ function wgScroller(cont){ if(cont.scrollHeight>cont.clientHeight+4){ var oy=get
 function wgFlip(cont,except,fn){
   var els=wgItems(cont).filter(function(e){ return !e.hasAttribute('data-hid')&&e!==except; }), first=els.map(function(e){ return e.getBoundingClientRect(); });
   fn();
-  els.forEach(function(e,i){ var l=e.getBoundingClientRect(), dx=first[i].left-l.left, dy=first[i].top-l.top;
+  els.forEach(function(e,i){ var l=e.getBoundingClientRect(), z=L.z||1, dx=(first[i].left-l.left)/z, dy=(first[i].top-l.top)/z;
     if(dx||dy){ e.classList.remove('wg-settle'); e.style.transform='translate('+dx+'px,'+dy+'px)'; void e.offsetWidth; e.classList.add('wg-settle'); e.style.transform='';
       clearTimeout(e._wgT); e._wgT=setTimeout(function(){ e.classList.remove('wg-settle'); },300); } });
 }
@@ -7870,18 +7890,19 @@ function wgDragStart(e,el){
 }
 function wgDragMove(){
   var d=WG.drag; if(!d||!d.el) return; var el=d.el;
-  /* 변환은 배치에 영향이 없으니 지웠다 읽지 않고, 읽은 위치에서 지금 이동량만 뺀다(프레임마다 배치를 새로 계산하지 않는다) */
-  var r0=el.getBoundingClientRect(), bl=r0.left-d.tx, bt=r0.top-d.ty;
+  /* 변환은 배치에 영향이 없으니 지웠다 읽지 않고, 읽은 위치에서 지금 이동량만 뺀다(프레임마다 배치를 새로 계산하지 않는다).
+     화면 배율(L.z)은 transform 으로 적용되므로 화면 좌표 차이는 L.z 로 나눠 칸 안쪽 좌표로 바꾼다 */
+  var z=L.z||1, r0=el.getBoundingClientRect(), bl=r0.left-d.tx*z, bt=r0.top-d.ty*z;
   var inside=d.px>=bl&&d.px<=bl+r0.width&&d.py>=bt&&d.py<=bt+r0.height;
   if(!inside){
     var t=wgItems(d.cont).filter(function(e){ if(e===el||e.hasAttribute('data-hid')) return false; var r=e.getBoundingClientRect(); return d.px>=r.left&&d.px<=r.right&&d.py>=r.top&&d.py<=r.bottom; })[0];
     if(t){
       var kids=[].slice.call(d.cont.children), before=kids.indexOf(el)<kids.indexOf(t);
       wgFlip(d.cont,el,function(){ d.cont.insertBefore(el,before?t.nextSibling:t); });
-      r0=el.getBoundingClientRect(); bl=r0.left-d.tx; bt=r0.top-d.ty;
+      r0=el.getBoundingClientRect(); bl=r0.left-d.tx*z; bt=r0.top-d.ty*z;
     }
   }
-  d.tx=Math.round(d.px-d.offX-bl); d.ty=Math.round(d.py-d.offY-bt);
+  d.tx=Math.round((d.px-d.offX-bl)/z); d.ty=Math.round((d.py-d.offY-bt)/z);
   el.style.transform='translate('+d.tx+'px,'+d.ty+'px)';
 }
 function wgAutoScroll(){
@@ -7920,22 +7941,23 @@ function wgResizeStart(e,el){
   if(WG.drag||(e.button!=null&&e.button>0)) return; e.preventDefault();
   var rz=e.currentTarget, cont=el.parentNode, cr=cont.getBoundingClientRect(), er=el.getBoundingClientRect(), left=er.left, elW=er.width, band=wgBand(), allowed=wgAllowed(band), id=e.pointerId;
   try{ rz.setPointerCapture(id); }catch(x){}
-  WG.drag={resize:true,id:id};   /* 끄는 동안 15분 동기화 등으로 화면을 다시 그리지 않는다(끝난 뒤 한 번 반영) */
+  var unbind=null; WG.drag={resize:true,id:id,cancel:function(){ if(unbind) unbind(); }};   /* 끄는 동안 15분 동기화 등으로 화면을 다시 그리지 않는다(끝난 뒤 한 번 반영) */
   var colW=cr.width/4, snap=+el.getAttribute('data-w')||4, px=e.clientX, raf=0;
   var fill=h('i'), lab=h('b'), gh=h('div',{class:'wg-rzghost','aria-hidden':'true'},fill,lab); el.append(gh);
   var snapOf=function(x){ var raw=clamp(Math.round((x-left)/colW),1,4); return allowed.reduce(function(a,b){ return Math.abs(b-raw)<Math.abs(a-raw)?b:a; }); };
   /* 칸 크기를 실제로 바꾸는 것(배치 다시 계산)은 놓을 때 한 번. 끄는 동안은 transform 만 움직인다 */
   var paint=function(){ raf=0; var k=Math.max(.15,Math.min(4*colW/elW,(px-left)/elW)); fill.style.transform='scaleX('+k.toFixed(3)+')';
-    lab.style.transform='translateX('+Math.max(8,Math.min(px-left-76,cr.width-76))+'px)'; var s=snapOf(px); if(s!==snap||!lab.textContent){ snap=s; lab.textContent=WG_WN[s]; } };
+    var zz=L.z||1; lab.style.transform='translateX('+Math.max(8,Math.min((px-left)/zz-76,cr.width/zz-76))+'px)'; var s=snapOf(px); if(s!==snap||!lab.textContent){ snap=s; lab.textContent=WG_WN[s]; } };
   var mv=function(ev){ if(ev.pointerId!==id) return; px=ev.clientX; if(!raf) raf=requestAnimationFrame(paint); };
-  var up=function(ev){ if(ev.pointerId!==id||!WG.drag||!WG.drag.resize) return;
-    rz.removeEventListener('pointermove',mv); rz.removeEventListener('pointerup',up); rz.removeEventListener('pointercancel',up); rz.removeEventListener('lostpointercapture',up);
+  unbind=function(){ unbind=null; rz.removeEventListener('pointermove',mv); rz.removeEventListener('pointerup',up); rz.removeEventListener('pointercancel',up); rz.removeEventListener('lostpointercapture',up);
     window.removeEventListener('pointerup',up,true); window.removeEventListener('pointercancel',up,true);
     try{ rz.releasePointerCapture(id); }catch(x){}
     if(raf){ cancelAnimationFrame(raf); raf=0; }
+    gh.style.opacity='0'; setTimeout(function(){ gh.remove(); },200); };
+  var up=function(ev){ if(ev.pointerId!==id||!WG.drag||!WG.drag.resize) return;
+    if(unbind) unbind();
     var w=ev.type==='pointercancel'?(+el.getAttribute('data-w')||4):snapOf(px);
     if(+el.getAttribute('data-w')!==w) wgFlip(cont,null,function(){ el.setAttribute('data-w',String(w)); wgTag(el); });   /* 놓으면 옆 칸들이 0.2~0.3초 감속으로 제자리를 찾는다 */
-    gh.style.opacity='0'; setTimeout(function(){ gh.remove(); },200);
     WG.drag=null; wgSetSize(el,+el.getAttribute('data-w')||4,el.getAttribute('data-h')||'m');
     if(WG.pend){ WG.pend=false; render(); } };
   rz.addEventListener('pointermove',mv); rz.addEventListener('pointerup',up); rz.addEventListener('pointercancel',up); rz.addEventListener('lostpointercapture',up);
@@ -8076,7 +8098,7 @@ function wgSheetDrag(layer,close){
       try{ el.setPointerCapture(e.pointerId); }catch(x){} sheet.classList.remove('settle'); sheet.classList.add('dragging'); });
     el.addEventListener('pointermove',function(e){ if(!st||e.pointerId!==st.id) return; st.dy=Math.max(0,e.clientY-st.y); sheet.style.transform='translateY('+st.dy+'px)'; });
     var end=function(e){ if(!st||e.pointerId!==st.id) return; var dy=st.dy, v=dy/(Date.now()-st.t+1); st=null; sheet.classList.remove('dragging'); sheet.classList.add('settle');
-      if(dy>96||(v>.6&&dy>28)){ sheet.style.transform='translateY(105%)'; setTimeout(close,170); } else sheet.style.transform=''; };
+      if(dy>96||(v>.6&&dy>28)){ sheet.style.transform='translateY(105%)'; setTimeout(function(){ close(true); },170); } else sheet.style.transform=''; };
     el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end); });
 }
 function wgHistSync(){
@@ -8097,7 +8119,10 @@ var wgT=null;
 function wgHScroll(el,stop){ for(;el&&el!==stop&&el.nodeType===1;el=el.parentElement){ if(el.scrollWidth>el.clientWidth+2){ var ox=getComputedStyle(el).overflowX; if(ox==='auto'||ox==='scroll') return true; } } return false; }
 function wgAnyScrolled(el,stop){ for(;el&&el!==stop&&el.nodeType===1;el=el.parentElement){ if(el.scrollTop>1&&el.scrollHeight>el.clientHeight+2) return true; } return false; }
 function wgTouchInit(){
+  R.addEventListener('touchstart',function(){ WG.lt=Date.now(); },{passive:true,capture:true});   /* 손가락이 닿은 직후 1초는 옆 탭을 미리 그리지 않는다(그리는 동안 화면이 멈춘다) */
   R.addEventListener('touchstart',function(e){
+    if(PKA&&PKA.run) return;   /* 감속 중 새 터치는 받지 않는다(끝나면 다시 받는다) */
+    if(wgT&&wgT.sl&&e.touches.length>1){ var s0=wgT; wgT=null; wgSlideEnd(s0,false); return; }   /* 밀던 중 두 번째 손가락 — 제자리로 돌린다 */
     wgT=null;
     if(e.touches.length!==1||WG.edit||UI.setOpen||WG.drag) return;
     var tg=e.target; if(!tg.closest||tg.closest('input,textarea,select,[contenteditable],.hb-nav,.hb-rail,.hb-top,.setlayer,.wg-bar,[data-noswipe]')) return;
@@ -8115,6 +8140,7 @@ function wgTouchInit(){
       else if(!s.lay&&dy>12&&dy>Math.abs(dx)*1.5&&!s.scrolled&&s.main.scrollTop<=0&&UI.tab!=='todo'){ s.mode='ptr'; }
       else if(Math.abs(dy)>16) s.mode='none';
     }
+    if(s.mode==='tab'){ wgSlideMove(s,dx); }
     if(s.mode==='row'){ var x=clamp(dx,-130,0); s.row.classList.remove('swiped'); s.row.style.transform='translateX('+x+'px)';
       if(!s.row.querySelector('.sw-hint')) s.row.append(h('span',{class:'sw-hint'},icon('check'),'했음')); }
     else if(s.mode==='ptr'){ var p=wgPtrEl(); var y=Math.min(dy*.5,90); p.classList.add('go'); p.style.transform='translate(-50%,'+(y-70)+'px)'; p.lastChild.textContent=y>=40?'놓으면 새로 고침':'당겨서 새로 고침'; }
@@ -8124,7 +8150,7 @@ function wgTouchInit(){
     if(s.mode==='row'){ var row=s.row, done=!cancel&&s.dx<-90; row.classList.add('swiped'); row.style.transform=''; setTimeout(function(){ var hn=row.querySelector('.sw-hint'); if(hn) hn.remove(); row.classList.remove('swiped'); },260);
       if(done) wgQuickDone(row.getAttribute('data-sw')); }
     else if(s.mode==='ptr'){ var p=wgPtrEl(); if(!cancel&&s.dy*.5>=40){ p.classList.add('spin'); p.style.transform='translate(-50%,0)'; wgRefresh(p); } else { p.classList.remove('go'); p.style.transform=''; } }
-    else if(s.mode==='tab'){ var ms=Date.now()-s.t0; if(!cancel&&Math.abs(s.dx)>70&&Math.abs(s.dx)>Math.abs(s.dy)*2&&ms<900){ wgSwipeTab(s.dx<0?1:-1); } }
+    else if(s.mode==='tab'){ var ms=Date.now()-s.t0, go=!cancel&&Math.abs(s.dx)>70&&Math.abs(s.dx)>Math.abs(s.dy)*2&&ms<900; wgSlideEnd(s,go); }
   };
   R.addEventListener('touchend',end,{passive:true}); R.addEventListener('touchcancel',end,{passive:true});
 }
@@ -8132,6 +8158,120 @@ function wgPtrEl(){ var p=R.querySelector('.ptr'); if(!p){ p=h('div',{class:'ptr
 function wgRefresh(p){
   try{ buildModel(); if(UI.tab==='rep'&&REPORTS.id&&typeof loadReport==='function') loadReport(true); refreshOps(); render(); }catch(e){}
   setTimeout(function(){ var q=R&&R.querySelector('.ptr'); if(q){ q.classList.remove('go','spin'); q.style.transform=''; q.lastChild.textContent='당겨서 새로 고침'; } toast('새로 고쳤어요'); },450);
+}
+/* ---- 옆 탭 미리 그리기 · 손가락 따라가는 탭 넘기기 ----
+   쉴 때 양옆 탭 본문을 미리 그려(보이지 않게) 둔다. 밀면 지금 탭과 옆 탭이 손가락을 그대로 따라 움직이고(transform 만),
+   놓으면 0.24초 감속 한 번으로 끝난다. 탭 전체 다시 그리기는 하지 않는다 — 다음에 보이지 않을 옆 탭만 쉴 때 새로 그린다. */
+var PK={}, PKT=0, PKA=null, PKR=0, PKD=false;   /* PKD: 미끄러지는 중에 자료가 바뀌어 미리 그린 탭이 낡았다 — 끝나면 처리 */   /* PKR: 미리 그린 탭을 버릴 때마다 올라가는 번호 — 미끄러지는 중에 다시 그려졌으면 끝 처리를 하지 않게 */
+function wgPeekReset(){ clearTimeout(PKT); PKT=0; PK={}; PKA=null; PKD=false; PKR++; if(R){ var ps=R.querySelectorAll('.hb-main.peek'); for(var i=0;i<ps.length;i++) ps[i].remove(); flushOps(null,true); } }   /* 버린 옆 탭의 운영 칸도 정리 */
+/* 다시 그리지는 않았지만 자료·배치·화면 크기가 바뀐 때: 미끄러지는 중이 아니면 미리 그린 탭을 버리고 쉴 때 다시 그린다 */
+function wgPeekInvalidate(){ if(PKA){ PKD=true; return; } wgPeekReset(); wgPeekSchedule(); }
+/* 화면 크기만 바뀌었을 때(주소창 숨김 등): 미리 그린 탭의 크기가 지금 본문과 다르면 버리고 쉴 때 다시 그린다 */
+function wgPeekSizeCheck(){ if(!R||!Object.keys(PK).length) return; var cur=R.querySelector('.hb-main:not(.peek)'), box=cur&&wgMainBox(cur); if(!box) return; var b=box.join(','); for(var k in PK){ if(PK[k].box!==b){ wgPeekInvalidate(); return; } } }
+function wgPeekSchedule(){
+  clearTimeout(PKT); PKT=0;
+  if(!R||WG.edit||UI.sheet||UI.setOpen) return;
+  var i=wgTabIdx(UI.tab); if(i<0) return;
+  var want=[i+1,i-1].map(function(n){ return TABS[n]&&TABS[n][0]; }).filter(function(x){ return x&&x!=='rep'&&!PK[x]; });
+  if(!want.length) return;
+  PKT=setTimeout(function(){ PKT=0;
+    var run=function(){ if(!R||WG.edit||WG.drag||wgT||PKA||UI.sheet||UI.setOpen||Date.now()-(WG.lt||0)<1000){ wgPeekSchedule(); return; } wgPeekBuild(want[0]); wgPeekSchedule(); };
+    if(window.requestIdleCallback) requestIdleCallback(run,{timeout:2500}); else run();
+  },Object.keys(PK).length?500:1200);   /* 화면을 그린 직후(첫 프레임·첫 스크롤)와 겹치지 않게 1.2초 뒤 첫 탭, 그 뒤 0.5초 간격 */
+}
+function wgTabIdx(t){ return TABS.findIndex(function(x){ return x[0]===t; }); }
+/* 지금 본문과 같은 자리·크기(칸 안쪽 좌표 — 화면 배율은 R 의 transform 이라 offset* 값은 배율과 무관) */
+function wgMainBox(cur){ return cur.offsetParent===R?[cur.offsetLeft,cur.offsetTop,cur.offsetWidth,cur.offsetHeight]:null; }
+function wgPeekBuild(tab){
+  if(PK[tab]||tab==='rep') return;
+  var cur=R.querySelector('.hb-main:not(.peek)'); if(!cur) return;
+  var box=wgMainBox(cur); if(!box) return;
+  var prev=UI.tab, m=null, g=null;
+  try{
+    m=buildMain(tab);
+    m.classList.add('peek'); m.setAttribute('aria-hidden','true'); m.inert=true;
+    m.style.cssText='left:'+box[0]+'px;top:'+box[1]+'px;width:'+box[2]+'px;height:'+box[3]+'px';
+    cur.after(m);   /* 지금 본문 바로 뒤에 둔다 — 나중에 이 자리가 그대로 본문 자리가 된다(옮기면 배치를 다시 계산한다) */
+    UI.tab=tab; g=wgApply(m);
+    flushOps(m);   /* 새로 붙인 본문의 운영 칸만 그린다 */
+    var key=scrollKey(); if(UI.scroll[key]!=null) m.scrollTop=UI.scroll[key];
+    var cl=m.querySelectorAll('p.clamp'); for(var i=0;i<cl.length;i++){ var mb=cl[i].nextElementSibling; if(mb&&mb.classList.contains('more')&&cl[i].clientHeight>0&&cl[i].scrollHeight<=cl[i].clientHeight+1) mb.hidden=true; }
+  }catch(e){ if(m&&m.parentNode) m.remove(); UI.tab=prev; return; }
+  UI.tab=prev;
+  PK[tab]={main:m,g:g,box:box.join(',')};
+}
+/* 쓸 수 있는 미리 그린 탭인가: 그 사이 본문 크기가 바뀌었으면(주소창 숨김 등) 버린다 */
+function wgPeekFor(tab,cur){
+  var pk=tab&&PK[tab]; if(!pk) return null;
+  var box=cur&&wgMainBox(cur);
+  if(!box||box.join(',')!==pk.box||!pk.main.isConnected){ if(!PKA) wgPeekInvalidate(); return null; }
+  return pk;
+}
+/* 손가락을 따라간다: 지금 본문과 옆 탭이 같이 움직인다. 옆 탭이 아직 없으면(방금 다시 그렸을 때) 고무줄처럼만 늘어난다.
+   dx 는 화면 좌표라 화면 배율(L.z)로 나눠 칸 안쪽 좌표로 바꾼다 */
+function wgSlideMove(s,dx){
+  var cur=s.main; if(!cur||!cur.isConnected) return;
+  var z=L.z||1, W=cur.offsetWidth||R.clientWidth, d=dx/z, i=wgTabIdx(UI.tab), tgt=TABS[i+(dx<0?1:-1)], tab=tgt&&tgt[0], pk=wgPeekFor(tab,cur);
+  if(!s.sl){ s.sl=true; cur.classList.add('sliding'); PKA={cur:cur,W:W,tab:null,run:false}; }
+  if(!PKA) return;
+  if(PKA.tab&&PKA.tab!==tab&&PK[PKA.tab]){ var o=PK[PKA.tab].main; o.classList.remove('show','sliding'); o.style.transform=''; }
+  PKA.tab=pk?tab:null; s.pkTab=pk?tab:null;
+  if(pk){ var m=pk.main; if(!m.classList.contains('show')){ m.classList.add('show','sliding'); }
+    cur.style.transform='translate3d('+d+'px,0,0)'; m.style.transform='translate3d('+(d+(d<0?W:-W))+'px,0,0)'; }
+  else cur.style.transform='translate3d('+(d*.3)+'px,0,0)';
+}
+function wgSlideEnd(s,go){
+  if(!s.sl){ if(go) wgSwipeTab(s.dx<0?1:-1); return; }
+  var cur=s.main, tab=s.pkTab, pk=wgPeekFor(tab,cur), dir=s.dx<0?1:-1;
+  if(!PKA||!cur||!cur.isConnected) return;   /* 그 사이 화면이 다시 그려졌으면 이미 정리됐다 */
+  if(!pk){ cur.classList.remove('sliding'); cur.classList.add('slide-go'); cur.style.transform=''; setTimeout(function(){ cur.classList.remove('slide-go'); },300); PKA=null;
+    if(PKD){ PKD=false; wgPeekReset(); wgPeekSchedule(); }
+    if(go) wgSwipeTab(dir); return; }   /* 옆 탭이 없었으면 옛 방식(다시 그리며 넘김) */
+  wgSlideRun(tab,dir,go);
+}
+/* 놓은 뒤(또는 메뉴를 눌렀을 때): 0.24초 감속 한 번. go=true 면 넘기고, false 면 제자리로 */
+function wgSlideRun(tab,dir,go){
+  var pk=PK[tab]; if(!pk){ PKA=null; if(go) setTab(tab); return; }
+  var cur=R.querySelector('.hb-main:not(.peek)'), m=pk.main, W=cur.offsetWidth||R.clientWidth, done=false, tok=PKR;
+  if(PKA) PKA.run=true; else PKA={cur:cur,W:W,tab:tab,run:true};
+  var fin=function(){ if(done) return; done=true;
+    if(tok!==PKR) return;   /* 미끄러지는 중에 화면이 다시 그려졌다 — 이미 새 화면이니 아무것도 하지 않는다 */
+    if(go) wgPeekCommit(tab); else { m.classList.remove('show','sliding','slide-go'); m.style.transform=''; cur.classList.remove('sliding','slide-go'); cur.style.transform=''; PKA=null; if(PKD){ PKD=false; wgPeekReset(); } wgPeekSchedule(); } };
+  m.classList.add('show','sliding'); cur.classList.add('sliding');
+  if(!/translate3d/.test(m.style.transform)) { m.style.transform='translate3d('+(dir>0?W:-W)+'px,0,0)'; cur.style.transform='translate3d(0,0,0)'; }
+  void m.offsetWidth;
+  cur.classList.add('slide-go'); m.classList.add('slide-go');
+  cur.style.transform='translate3d('+(go?(dir>0?-W:W):0)+'px,0,0)'; m.style.transform='translate3d('+(go?0:(dir>0?W:-W))+'px,0,0)';
+  m.addEventListener('transitionend',function te(e){ if(e.propertyName==='transform'){ m.removeEventListener('transitionend',te); fin(); } });
+  setTimeout(fin,420);
+}
+/* 하단 메뉴를 눌러 옆 탭으로: 미리 그려 둔 탭이 있으면 미끄러져 넘어간다 */
+function wgPeekGo(tab){
+  if(!R||WG.edit||UI.sheet||UI.setOpen||PKA||tab===UI.tab) return false;
+  var cur=R.querySelector('.hb-main:not(.peek)'), d=wgTabIdx(tab)-wgTabIdx(UI.tab);
+  if(!cur||(d!==1&&d!==-1)||!wgPeekFor(tab,cur)) return false;
+  PKA={cur:null,W:0,tab:tab,run:true}; wgSlideRun(tab,d,true); return true;
+}
+function wgPeekCommit(tab){
+  var p=PK[tab], old=R.querySelector('.hb-main:not(.peek)'), stale=PKD; PKD=false;
+  if(stale||!p||!p.main.isConnected||!old||WG.edit||UI.sheet||UI.setOpen||R.querySelector('.layer')){ PKA=null; setTab(tab); return; }   /* 그 사이 시트·편집이 생겼거나 미끄러지는 중 자료가 바뀌어 미리 그린 탭이 낡았으면 안전하게 옛 방식(다시 그리며 넘김)으로 */
+  if(UI.tab==='rep'&&/^#rep(?:-|$)/.test(location.hash)){ try{ history.replaceState(null,'',location.href.split('#')[0]); }catch(e){} }
+  saveScroll(); UI.pendRoute=null; UI.tab=tab; UI.sheet=null;
+  var m=p.main; Object.keys(PK).forEach(function(k){ if(k!==tab&&PK[k].main.parentNode) PK[k].main.remove(); });
+  PK={}; PKA=null; PKR++;
+  old.remove();
+  m.classList.remove('peek','show','sliding','slide-go'); m.removeAttribute('style'); m.removeAttribute('aria-hidden'); m.inert=false; m.id='hb-main';
+  var useLT=(tab!=='todo')&&!L.short;
+  R.setAttribute('data-tab',tab); if(useLT) R.setAttribute('data-lt','1'); else { R.removeAttribute('data-lt'); R.removeAttribute('data-collapsed'); }
+  var top=R.querySelector('.hb-top'); if(top) top.replaceWith(renderTop());
+  var rail=R.querySelector('.hb-rail'); if(rail) rail.replaceChildren.apply(rail,navItems());
+  var nav=R.querySelector('.hb-nav'); if(nav) nav.replaceChildren.apply(nav,navItems());
+  WG.cur=p.g; WG.lastKey=p.g?p.g.key:'';
+  flushOps(null,true);   /* 옛 본문의 운영 칸 정리만(미리 그릴 때 이미 그렸다) */
+  wgScrollReset(); wgOnScroll(); wgHistSync();
+  keepDrafts();
+  wgPeekSchedule();
+  if(API.onRender) API.onRender();
 }
 function wgSwipeTab(dir){
   var i=TABS.findIndex(function(t){ return t[0]===UI.tab; }), n=i+dir; if(n<0||n>=TABS.length) return;
