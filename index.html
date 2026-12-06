@@ -2543,7 +2543,7 @@ html,body{background:#000000}
 <div id="hbs-host" hidden></div>
 <div id="hbs-splash"><img src="hbs-192.png" alt=""><div class="m"></div></div>
 <div id="hbs-chip" role="status" aria-live="polite" hidden></div>
-<script>const BUILD=16;</script>
+<script>const BUILD=17;</script>
 <script>
 /* ===== HB Studio 데이터 출처 (Drive 다리) =====
    통합창 화면은 claude.ai 저장소(window.claude.use('db'))와 같은 모양으로 자료를 읽고 쓴다.
@@ -3601,6 +3601,28 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   /* =====================================================================
    * 1. summary(el, ctx) — '오늘'용 한눈 요약
    * ===================================================================== */
+  function usagePartition(ops){
+    var cat=(ops&&ops.usage_catalog)||{}, registry=Array.isArray(cat.registry)?cat.registry:[], routing=Array.isArray(cat.routing)?cat.routing:[], subs=Array.isArray(cat.subscriptions)?cat.subscriptions:[];
+    var src=(ops&&ops.usage&&Array.isArray(ops.usage.agents))?ops.usage.agents:[], all=[], seen={},credits=Array.isArray(cat.credits)?cat.credits:[];
+    function canonical(id){if(typeof id!=='string')return '';var s=id.trim().toLowerCase();var found=routing.filter(function(r){return r&&typeof r.id==='string'&&(s===r.id||s===r.usage_key||s.indexOf(r.id+'-')===0||(typeof r.usage_key==='string'&&s.indexOf(r.usage_key+'-')===0));});return found.length?found.sort(function(a,b){return b.id.length-a.id.length;})[0].id:s;}
+    function num(v,max){return typeof v==='number'&&isFinite(v)&&v>=0&&v<=max?v:null;}
+    src.forEach(function(raw){if(!raw||typeof raw.id!=='string')return;var id=canonical(raw.id);if(!id)return;var a=all.filter(function(x){return x.id===id;})[0];if(!a){a={id:id,name:typeof raw.name==='string'?raw.name:id,state:raw.state};all.push(a);}['weekly_pct','session_pct'].forEach(function(k){if(num(a[k],100)===null&&num(raw[k],100)!==null)a[k]=raw[k];});if(raw.extra&&typeof raw.extra==='object'&&!Array.isArray(raw.extra)){a.extra=a.extra||{};Object.keys(raw.extra).forEach(function(k){if(num(raw.extra[k],100)!==null)a.extra[k]=raw.extra[k];});}});
+    all.forEach(function(a){seen[a.id]=true;});
+    subs.forEach(function(s){var id=canonical(s.usage_key||s.ai||s.id);if(id&&!seen[id]){all.push({id:id,name:s.label||id,state:'unknown'});seen[id]=true;}});
+    credits.forEach(function(c){if(!c||typeof c.id!=='string'||num(c.limit,1e12)===null||c.limit<=0||num(c.remaining,c.limit)===null)return;var a=all.filter(function(x){return x.id===c.id;})[0];if(!a){a={id:c.id,name:c.id,state:'unknown'};all.push(a);seen[c.id]=true;}if(a.state==='unknown'&&c.status==='active')a.state='ok';a.credits_remaining=c.remaining;a.credits_limit=c.limit;a.credits_used=c.used;a.credits_confidence=c.confidence;a.credits_updated_at=c.updated_at;a.credits_reset=c.reset_date;a.credits_reset_status=c.reset_status;});
+    registry.forEach(function(a){if(a.id&&!seen[a.id]&&!all.some(function(x){return a.id.indexOf(x.id+'-')===0;})){all.push({id:a.id,name:a.name||a.id,state:'unknown'});seen[a.id]=true;}});
+    var shown=[],hidden=[];
+    all.forEach(function(a){var matches=registry.filter(function(r){return r.id===a.id||r.id.indexOf(a.id+'-')===0||a.id.indexOf(r.id+'-')===0;});
+      var states=matches.map(function(r){return r.status;}); if(!states.length){/* Tripo 크레딧 장부만 등록 근거의 예외 */ var cr=credits.filter(function(c){return c.id==='tripo'&&a.id==='tripo'&&c.status;})[0];if(cr)states=[cr.status];} var active=states.length&&states.every(function(s){return s==='active';});
+      var extra=a.extra&&typeof a.extra==='object'?Object.keys(a.extra).some(function(k){return num(a.extra[k],100)!==null;}):false;
+      var credit=credits.filter(function(c){return c.id===a.id&&c.status==='active'&&num(c.limit,1e12)!==null&&c.limit>0&&num(c.remaining,c.limit)!==null;})[0];
+      var limited=routing.some(function(r){return canonical(r.id)===a.id&&r.limited===true;})||subs.some(function(s){return canonical(s.usage_key||s.ai||s.id)===a.id&&s.limited===true;})||!!credit;
+      var has=num(a.weekly_pct,100)!==null||num(a.session_pct,100)!==null||!!credit||extra;
+      var why=!states.length?'등록 상태 미확인':!active?(states.indexOf('retired')>=0?'퇴역':states.indexOf('paused')>=0?'쉬는 중 또는 상태 혼합':'사용 상태 미확인'):!limited?'한도 정보 없음':!has?'수치 없음':'';
+      if(!why)shown.push(a);else hidden.push({id:a.id,name:a.name||a.id,reason:why});
+    }); return {shown:shown,hidden:hidden};
+  }
+  function usageOthers(list){var d=h('details','ov-usage-others'), summary=h('summary','ov-faint','그 밖 '+list.length+'개');d.appendChild(summary);list.forEach(function(x){d.appendChild(h('div','ov-faint',x.name+' · '+x.reason));});return d;}
   function renderSummary(root, ctx, part) {
     var ops = ctx.ops;
     var org = getOrg(ctx);
@@ -3777,7 +3799,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     uHead.appendChild(uLeft);
     uCard.appendChild(uHead);
 
-    var agents = ops.usage && Array.isArray(ops.usage.agents) ? ops.usage.agents : null;
+    var usageParts=usagePartition(ops); var agents=usageParts.shown;
     if (!agents || agents.length === 0) {
       uCard.appendChild(buildEmpty());
     } else {
@@ -3802,12 +3824,13 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
         }
         row.appendChild(meter);
         var stInfo = USAGE_STATE_MAP[ag.state] || { label: ag.state || '-', tone: 'mute' };
-        var rightTxt = pct !== null ? pct + '%' : stInfo.label;
+        var credit=toFiniteNumber(ag.credits_remaining); var rightTxt = pct !== null ? pct + '%' : credit!==null?credit+' 크레딧'+(ag.credits_confidence?' · '+ag.credits_confidence:''):stInfo.label;
         row.appendChild(makePill(rightTxt, pct !== null && pct >= 85 ? 'bad' : stInfo.tone));
         uList.appendChild(row);
       }
       uCard.appendChild(uList);
     }
+    if(usageParts.hidden.length)uCard.appendChild(usageOthers(usageParts.hidden));
     if (!part || part === 'usage') grid.appendChild(uCard);
     if (part) { while (grid.firstChild) root.appendChild(grid.firstChild); } else root.appendChild(grid);
   }
@@ -5088,13 +5111,13 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
     var org = getOrg(ctx);
 
     root.appendChild(buildHeader(ctx, ops && ops.usage && ops.usage.at));
-    if (!ops || !ops.usage || !Array.isArray(ops.usage.agents) || ops.usage.agents.length === 0) {
+    if (!ops) {
       root.appendChild(buildEmpty());
       return;
     }
 
     var grid = h('div', 'ov-usage-grid');
-    var agents = ops.usage.agents;
+    var usageParts=usagePartition(ops); var agents=usageParts.shown;
 
     for (var i = 0; i < agents.length; i++) {
       var ag = agents[i];
@@ -5148,6 +5171,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
         }
       }
 
+      if(toFiniteNumber(ag.credits_remaining)!==null){hasBar=true;bars.appendChild(h('div','ov-faint','남은 크레딧 '+toFiniteNumber(ag.credits_remaining)+(toFiniteNumber(ag.credits_limit)!==null?' / '+toFiniteNumber(ag.credits_limit):'')+(ag.credits_confidence?' · '+ag.credits_confidence:'')+(ag.credits_updated_at?' · 갱신 '+ag.credits_updated_at.slice(0,10):'')+(ag.credits_reset?' · 초기화 '+ag.credits_reset+' '+(ag.credits_reset_status||'') :'')));}
       if (!hasBar) {
         var note = ag.state === 'paused'
           ? '일시정지 상태 — 현재 사용하지 않음'
@@ -5158,7 +5182,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       card.appendChild(bars);
       grid.appendChild(card);
     }
-    root.appendChild(grid);
+    if(!agents.length)grid.appendChild(h('div','ov-faint','표시할 사용량 수치가 없습니다.'));
+    root.appendChild(grid); if(usageParts.hidden.length)root.appendChild(usageOthers(usageParts.hidden));
   }
 
   /* =====================================================================
