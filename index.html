@@ -2543,7 +2543,7 @@ html,body{background:#000000}
 <div id="hbs-host" hidden></div>
 <div id="hbs-splash"><img src="hbs-192.png" alt=""><div class="m"></div></div>
 <div id="hbs-chip" role="status" aria-live="polite" hidden></div>
-<script>const BUILD=18;</script>
+<script>const BUILD=19;</script>
 <script>
 /* ===== HB Studio 데이터 출처 (Drive 다리) =====
    통합창 화면은 claude.ai 저장소(window.claude.use('db'))와 같은 모양으로 자료를 읽고 쓴다.
@@ -3601,6 +3601,13 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   /* =====================================================================
    * 1. summary(el, ctx) — '오늘'용 한눈 요약
    * ===================================================================== */
+  function usageAge(ops){
+    var u=ops&&ops.usage; if(!u||!Array.isArray(u.agents)||!u.agents.length)return null;
+    var t=typeof u.at==='string'?Date.parse(u.at):NaN;
+    var failed=u.stale===true||(Array.isArray(ops.warnings)&&ops.warnings.some(function(w){return typeof w==='string'&&w.indexOf('AI 사용량 조회 실패')>=0;}));
+    function label(){var mins=isFinite(t)?Math.max(0,Math.floor((Date.now()-t)/60000)):null; return ((failed||(mins!==null&&mins>=30))?'오래됨 · ':'')+(mins!==null?mins+'분 전 조회':'조회 시각 미확인');}
+    var el=h('div','ov-faint',label()); function tick(){if(!el.isConnected)return;el.textContent=label();setTimeout(tick,60000);} setTimeout(tick,60000); return el;
+  }
   function usagePartition(ops){
     var cat=(ops&&ops.usage_catalog)||{}, registry=Array.isArray(cat.registry)?cat.registry:[], routing=Array.isArray(cat.routing)?cat.routing:[], subs=Array.isArray(cat.subscriptions)?cat.subscriptions:[];
     var src=(ops&&ops.usage&&Array.isArray(ops.usage.agents))?ops.usage.agents:[], all=[], seen={},credits=Array.isArray(cat.credits)?cat.credits:[];
@@ -3830,6 +3837,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       }
       uCard.appendChild(uList);
     }
+    var age=usageAge(ops); if(age)uCard.appendChild(age);
     if(usageParts.hidden.length)uCard.appendChild(usageOthers(usageParts.hidden));
     if (!part || part === 'usage') grid.appendChild(uCard);
     if (part) { while (grid.firstChild) root.appendChild(grid.firstChild); } else root.appendChild(grid);
@@ -5183,7 +5191,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
       grid.appendChild(card);
     }
     if(!agents.length)grid.appendChild(h('div','ov-faint','표시할 사용량 수치가 없습니다.'));
-    root.appendChild(grid); if(usageParts.hidden.length)root.appendChild(usageOthers(usageParts.hidden));
+    root.appendChild(grid); var age=usageAge(ops); if(age)root.appendChild(age); if(usageParts.hidden.length)root.appendChild(usageOthers(usageParts.hidden));
   }
 
   /* =====================================================================
