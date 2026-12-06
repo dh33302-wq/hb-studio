@@ -1,5 +1,5 @@
 // HB Studio 앱 껍데기 저장: 저장본으로 바로 열고, 뒤에서 새 버전을 받음(?v= 로 서버 캐시 우회). 적용은 index.html 의 checkUpd
-// HB Studio BUILD 16 — 설치 앱과 일반 주소는 같은 최신 화면을 사용한다. 자료(드라이브)는 여기서 건드리지 않는다(자료 저장은 화면이 hbs-data 에).
+// HB Studio BUILD 17 — 설치 앱과 일반 주소는 같은 최신 화면을 사용한다. 자료(드라이브)는 여기서 건드리지 않는다(자료 저장은 화면이 hbs-data 에).
 const C = 'hbs-shell-v1', BASE = new URL('./', self.location).pathname;
 const FILES = ['manifest.webmanifest', 'hbs-192.png', 'hbs-512.png', 'hbs-maskable-512.png'];
 const FRESH = /(manifest\.webmanifest|\.png)$/;
